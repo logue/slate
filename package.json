@@ -1,6 +1,6 @@
 {
-  "name": "tauri-vuetify-starter",
-  "description": "A modern desktop application template built with Tauri v2 and Vue 3",
+  "name": "slate",
+  "description": "An editing tool for XUI files used to translate the Second Life viewer.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -9,10 +9,10 @@
     "email": "logue@hotmail.co.jp",
     "url": "https://logue.dev/"
   },
-  "homepage": "https://github.com/logue/tauri-vuetify-starter",
+  "homepage": "https://github.com/logue/slate",
   "repository": {
     "type": "git",
-    "url": "git@github.com:logue/tauri-vuetify-starter.git"
+    "url": "git@github.com:logue/slate.git"
   },
   "engines": {
     "node": ">=24",

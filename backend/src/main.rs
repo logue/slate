@@ -20,7 +20,7 @@ fn main() {
         ])
         .setup(|app| {
             // Initialize logging system with app handle
-            tauri_vue3_app_lib::init_logging(app.handle().clone());
+            slate_lib::init_logging(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -2,8 +2,8 @@
 //!
 //! This module contains all Tauri commands that can be invoked from the frontend.
 
+use slate_lib::{LogLevel, send_log_with_handle};
 use tauri::AppHandle;
-use tauri_vue3_app_lib::{send_log_with_handle, LogLevel};
 
 /// Example command: Echo back the input message
 ///
@@ -16,7 +16,11 @@ use tauri_vue3_app_lib::{send_log_with_handle, LogLevel};
 /// * `Err(String)` - Error message if something goes wrong
 #[tauri::command]
 pub async fn echo_message(message: String, app: AppHandle) -> Result<String, String> {
-    send_log_with_handle(&app, LogLevel::Info, &format!("Received message: {}", message));
+    send_log_with_handle(
+        &app,
+        LogLevel::Info,
+        &format!("Received message: {}", message),
+    );
 
     let result = format!("Echo: {}", message);
     send_log_with_handle(&app, LogLevel::Info, "Message echoed successfully");

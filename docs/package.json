@@ -1,6 +1,6 @@
 {
-  "name": "@tauri-vuetify-starter/docs",
-  "description": "Documentation site for tauri-vuetify-starter application",
+  "name": "@slate/docs",
+  "description": "Documentation site for slate application",
   "type": "module",
   "private": true,
   "scripts": {

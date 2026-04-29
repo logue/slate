@@ -1,19 +1,19 @@
 [package]
-name = "tauri-vue3-app"
+name = "slate"
 version = "0.0.0"
-authors = ["Your Name <your@email.com>"]
+authors = ["Logue <logue@hotmail.co.jp>"]
 edition = "2024"
 rust-version = "1.95.0"
-description = "A modern desktop application built with Tauri v2 and Vue 3"
+description = "An editing tool for XUI files used to translate the Second Life viewer."
 readme = "../ReadMe.md"
-repository = "https://github.com/yourname/your-app-name"
-homepage = "https://yourdomain.com/your-app-name"
+repository = "https://github.com/logue/slate"
+homepage = "https://logue.dev/slate"
 license-file = "../LICENSE"
 keywords = ["application", "desktop", "tauri", "vue"]
 categories = ["gui"]
 
 [lib]
-name = "tauri_vue3_app_lib"
+name = "slate_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

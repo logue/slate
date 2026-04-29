@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tauri Vue3 App",
-  "mainBinaryName": "Tauri Vue3 App",
+  "productName": "SLate",
+  "mainBinaryName": "SLate",
   "version": "0.0.0",
-  "identifier": "dev.logue.tauri-vue3-app",
+  "identifier": "dev.logue.slate",
   "build": {
     "beforeDevCommand": "pnpm --dir frontend dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Tauri Vue3 App",
+        "title": "SLate",
         "width": 1280,
         "height": 720,
         "minWidth": 720,
@@ -32,8 +32,8 @@
     "publisher": "Your Name",
     "active": true,
     "category": "Utility",
-    "shortDescription": "Modern desktop application template",
-    "longDescription": "A modern desktop application built with Tauri v2 and Vue 3",
+    "shortDescription": "XUI File Editor for Second Life Viewer Translation",
+    "longDescription": "An editing tool for XUI files used to translate the Second Life viewer.",
     "targets": [
       "dmg",
       "msi",

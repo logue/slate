@@ -4,25 +4,13 @@
 
 </figure>
 
-# Tauri Vue3 Template
+# SLate
 
-A modern desktop application template built with Tauri v2 and Vue 3.
+An editing tool for XUI files used to translate the Second Life viewer.
 
 ## Features
 
-- 🎨 Beautiful UI with Vuetify 3 Material Design
-- 🌍 Multi-language support (i18n)
-- 🌓 Dark/Light theme
-- 📦 State management with Pinia
-- 🗂️ File system operations with Tauri plugins
-- 🔔 System notifications
-- 🚀 Fast and lightweight Rust backend
-- 📱 Cross-platform (Windows, macOS, Linux)
-
-## Use cases
-
-- [vrm2sl](https://github.com/logue/vrm2sl) - VRM (glTF) mesh model to Second Life avatar converter.
-- [Drop Compress Image](https://logue.dev/DropWebP) - Next generation image converter. (avif, webp, jpeg-xl, webp, jpeg-li, zopfli png)
+TODO:
 
 ## Tech Stack
 

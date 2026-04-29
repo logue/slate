@@ -78,8 +78,8 @@ const loadEnvValue = (key: string, defaultValue: string = ''): string => {
 const version = loadEnvValue('VERSION', '0.0.0');
 const appName = loadEnvValue('APP_NAME', 'Tauri Vuetify Starter');
 const siteName = loadEnvValue('NUXT_PUBLIC_SITE_NAME', 'Tauri Vuetify Starter Documentation');
-const siteUrl = loadEnvValue('NUXT_PUBLIC_SITE_URL', 'https://logue.dev/tauri-vuetify-starter');
-const appBaseUrl = loadEnvValue('NUXT_APP_BASE_URL', '/tauri-vuetify-starter/');
+const siteUrl = loadEnvValue('NUXT_PUBLIC_SITE_URL', 'https://logue.dev/slate');
+const appBaseUrl = loadEnvValue('NUXT_APP_BASE_URL', '/slate/');
 const projectUrl = loadEnvValue('PROJECT_URL', 'https://github.com');
 const googleAnalyticsId = loadEnvValue('GOOGLE_ANALYTICS_ID', '');
 
