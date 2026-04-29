@@ -38,6 +38,7 @@ button:
   save: 저장
   close: 닫기
   apply: 적용
+  refresh: 새로고침
 
 label:
   input: 입력
@@ -50,3 +51,75 @@ theme:
   light: 라이트
   dark: 다크
   auto: 자동
+
+workspace:
+  title: 작업 공간
+  open: en 디렉토리 열기
+  close: 작업 공간 닫기
+  noWorkspace: 열린 작업 공간 없음
+  openFirst: 먼저 작업 공간을 열어주세요.
+  openHint: '일반적으로: [viewer 소스 루트]/indra/newview/skins/default/xui/en'
+  path: 작업 공간 파일 (.slate)
+  items: '{count}개'
+
+import:
+  title: 가져오기
+  button: en 디렉토리 가져오기
+  reimport: 다시 가져오기
+  dir: en 디렉토리
+  noDirSelected: 소스 디렉토리가 선택되지 않았습니다
+  yaml: 사전 YAML (선택)
+  running: 가져오는 중...
+  done: '가져오기 완료: {files}개 파일, {imported}개 가져옴, {skipped}개 건너뜀'
+  targetLang: 대상 언어
+  applyLang: 언어 적용
+  langApplied: '{lang} 번역에서 {count}개 항목을 읽어왔습니다'
+  langNotFound: '언어 디렉토리 "{lang}"을(를) 찾을 수 없습니다'
+export:
+  title: 내보내기
+  button: 번역 내보내기
+  outputDir: 출력 디렉토리
+  running: 내보내는 중...
+  done: '내보내기 완료: {files}개 파일, {items}개'
+
+translation:
+  title: 번역 그리드
+  file: 파일
+  element: 요소
+  enText: 영어
+  targetText: 번역문
+  status: 상태
+  xpath: XPath
+  context: 컨텍스트 보기
+  save: 저장
+  search: 검색...
+  filterStatus: 상태로 필터
+  filterFile: 파일로 필터
+  all: 전체
+  unprocessed: 미처리
+  translated: 번역됨
+  skip: 건너뛰기
+  review: 검토 필요
+  page: 페이지
+  perPage: 페이지당
+  total: '{total}개'
+  edit: 편집
+  prevPage: 이전 페이지
+  nextPage: 다음 페이지
+
+context:
+  title: XML 컨텍스트
+  line: '{line}줄'
+  close: 닫기
+
+yaml:
+  title: YAML 사전
+  load: 사전 불러오기
+  save: 사전 저장
+  path: 사전 파일 (.yaml)
+  global: 전역 대체
+  fileExceptions: 파일 예외 설정
+  addReplacement: 대체 추가
+  addException: 예외 추가
+  source: 원본
+  target: 번역

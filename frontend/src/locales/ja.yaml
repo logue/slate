@@ -1,6 +1,6 @@
 app:
-  title: Tauri Vue3 アプリ
-  description: モダンなデスクトップアプリケーション
+  title: 'SLate — XUI ローカライゼーションワークベンチ'
+  description: 'SecondLife ビューアー XUI 翻訳ツール'
 
 menu:
   file: ファイル
@@ -38,6 +38,7 @@ button:
   save: 保存
   close: 閉じる
   apply: 適用
+  refresh: 更新
 
 label:
   input: 入力
@@ -50,3 +51,76 @@ theme:
   light: ライト
   dark: ダーク
   auto: 自動
+
+workspace:
+  title: ワークスペース
+  open: en ディレクトリを開く
+  close: ワークスペースを閉じる
+  noWorkspace: ワークスペースが開かれていません
+  openFirst: まずワークスペースを開いてください。
+  openHint: '通常は [Viewerソースのルート]/indra/newview/skins/default/xui/en です。'
+  path: ワークスペースファイル (.slate)
+  items: '{count} 件'
+
+import:
+  title: インポート
+  button: en ディレクトリをインポート
+  reimport: 再インポート
+  dir: en ディレクトリ
+  noDirSelected: ソースディレクトリが選択されていません
+  yaml: 辞書 YAML（任意）
+  running: インポート中...
+  done: 'インポート完了：{files} ファイル、{imported} 件取り込み、{skipped} 件スキップ'
+  targetLang: 対象言語
+  applyLang: 言語を適用
+  langApplied: '{lang} の翻訳から {count} 件を読み込みました'
+  langNotFound: '言語ディレクトリ「{lang}」が見つかりません'
+
+export:
+  title: エクスポート
+  button: 翻訳をエクスポート
+  outputDir: 出力ディレクトリ
+  running: エクスポート中...
+  done: 'エクスポート完了：{files} ファイル、{items} 件'
+
+translation:
+  title: 翻訳グリッド
+  file: ファイル
+  element: 要素
+  enText: 英語原文
+  targetText: 翻訳文
+  status: ステータス
+  xpath: XPath
+  context: コンテキストを表示
+  save: 保存
+  search: 検索...
+  filterStatus: ステータスで絞り込み
+  filterFile: ファイルで絞り込み
+  all: すべて
+  unprocessed: 未処理
+  translated: 翻訳済
+  skip: スキップ
+  review: 要確認
+  page: ページ
+  perPage: 表示件数
+  total: '{total} 件'
+  edit: 編集
+  prevPage: 前のページ
+  nextPage: 次のページ
+
+context:
+  title: XML コンテキスト
+  line: '{line} 行目'
+  close: 閉じる
+
+yaml:
+  title: YAML 辞書
+  load: 辞書を読み込む
+  save: 辞書を保存
+  path: 辞書ファイル (.yaml)
+  global: 共通置換語句
+  fileExceptions: ファイル例外設定
+  addReplacement: 置換語句を追加
+  addException: 例外設定を追加
+  source: 原文
+  target: 翻訳

@@ -38,6 +38,7 @@ button:
   save: 儲存
   close: 關閉
   apply: 套用
+  refresh: 重新整理
 
 label:
   input: 輸入
@@ -50,3 +51,75 @@ theme:
   light: 淺色
   dark: 深色
   auto: 自動
+
+workspace:
+  title: 工作區
+  open: 開啟 en 目錄
+  close: 關閉工作區
+  noWorkspace: 未開啟工作區
+  openFirst: 請先開啟工作區。
+  openHint: '通常為 [viewer 原始碼根目錄]/indra/newview/skins/default/xui/en'
+  path: 工作區檔案 (.slate)
+  items: '{count} 項'
+
+import:
+  title: 匯入
+  button: 匯入 en 目錄
+  reimport: 重新匯入
+  dir: en 目錄
+  noDirSelected: 未選擇來源目錄
+  yaml: 詞典 YAML（選擇性）
+  running: 匯入中...
+  done: '匯入完成：{files} 個檔案，{imported} 項匯入，{skipped} 項跳過'
+  targetLang: 目標語言
+  applyLang: 套用語言
+  langApplied: '已從 {lang} 譯文讀入 {count} 條項目'
+  langNotFound: '找不到語言目錄「{lang}」'
+export:
+  title: 匯出
+  button: 匯出翻譯
+  outputDir: 輸出目錄
+  running: 匯出中...
+  done: '匯出完成：{files} 個檔案，{items} 項'
+
+translation:
+  title: 翻譯表格
+  file: 檔案
+  element: 元素
+  enText: 英文
+  targetText: 譯文
+  status: 狀態
+  xpath: XPath
+  context: 查看上下文
+  save: 儲存
+  search: 搜尋...
+  filterStatus: 依狀態篩選
+  filterFile: 依檔案篩選
+  all: 全部
+  unprocessed: 未處理
+  translated: 已翻譯
+  skip: 跳過
+  review: 待審閱
+  page: 頁碼
+  perPage: 每頁
+  total: '{total} 項'
+  edit: 編輯
+  prevPage: 上一頁
+  nextPage: 下一頁
+
+context:
+  title: XML 上下文
+  line: '第 {line} 行'
+  close: 關閉
+
+yaml:
+  title: YAML 詞典
+  load: 載入詞典
+  save: 儲存詞典
+  path: 詞典檔案 (.yaml)
+  global: 全局替換
+  fileExceptions: 檔案例外設定
+  addReplacement: 新增替換
+  addException: 新增例外
+  source: 原文
+  target: 譯文

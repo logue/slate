@@ -1,6 +1,6 @@
 app:
-  title: 'Tauri Vue3 App'
-  description: 'A modern desktop application'
+  title: 'SLate — XUI Localization Workbench'
+  description: 'SecondLife viewer XUI translation tool'
 
 menu:
   file: File
@@ -38,6 +38,7 @@ button:
   save: Save
   close: Close
   apply: Apply
+  refresh: Reload
 
 label:
   input: Input
@@ -48,5 +49,80 @@ label:
 
 theme:
   light: Light
+  dark: Dark
+  auto: Auto
+
+workspace:
+  title: Workspace
+  open: Open en Directory
+  close: Close Workspace
+  noWorkspace: No workspace open
+  openFirst: Please open a workspace first.
+  openHint: 'Typically: [viewer source root]/indra/newview/skins/default/xui/en'
+  path: Workspace file (.slate)
+  items: '{count} items'
+
+import:
+  title: Import
+  button: Import en Directory
+  reimport: Re-import
+  dir: en Directory
+  noDirSelected: No source directory selected
+  yaml: Dictionary YAML (optional)
+  running: Importing...
+  done: 'Import complete: {files} files, {imported} items imported, {skipped} skipped'
+  targetLang: Target Language
+  applyLang: Apply Language
+  langApplied: '{count} items filled from {lang} translations'
+  langNotFound: 'Language directory "{lang}" not found'
+
+export:
+  title: Export
+  button: Export Translations
+  outputDir: Output Directory
+  running: Exporting...
+  done: 'Export complete: {files} files, {items} items'
+
+translation:
+  title: Translation Grid
+  file: File
+  element: Element
+  enText: English
+  targetText: Translation
+  status: Status
+  xpath: XPath
+  context: Show Context
+  save: Save
+  search: Search...
+  filterStatus: Filter by status
+  filterFile: Filter by file
+  all: All
+  unprocessed: Unprocessed
+  translated: Translated
+  skip: Skip
+  review: Review
+  page: Page
+  perPage: Per page
+  total: '{total} items'
+  edit: Edit
+  prevPage: Previous page
+  nextPage: Next page
+
+context:
+  title: XML Context
+  line: 'Line {line}'
+  close: Close
+
+yaml:
+  title: YAML Dictionary
+  load: Load Dictionary
+  save: Save Dictionary
+  path: Dictionary file (.yaml)
+  global: Global Replacements
+  fileExceptions: File Exceptions
+  addReplacement: Add Replacement
+  addException: Add Exception
+  source: Source
+  target: Target
   dark: Dark
   auto: Auto

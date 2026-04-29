@@ -3,20 +3,26 @@ use thiserror::Error;
 /// Represents application-level errors shared across backend commands.
 #[derive(Error, Debug)]
 pub enum AppError {
-    #[error("Processing failed: {0}")]
-    Process(String),
-
-    #[error("Filesystem error: {0}")]
+    #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("Command execution failed: {0}")]
-    CommandFailed(String),
+    #[error("XML parse error: {0}")]
+    XmlParse(String),
 
-    #[error("Path conversion error")]
-    PathConversion,
+    #[error("Database error: {0}")]
+    Db(#[from] rusqlite::Error),
 
-    #[error("General error: {0}")]
-    General(String),
+    #[error("YAML error: {0}")]
+    Yaml(String),
+
+    #[error("No workspace open")]
+    NoWorkspace,
+
+    #[error("Item not found: id={0}")]
+    NotFound(i64),
+
+    #[error("Base64 decode error: {0}")]
+    Base64(String),
 }
 
 /// Converts `AppError` into `String` for Tauri command boundaries.

@@ -1,383 +1,625 @@
 <script setup lang="ts">
-import { useGlobalStore } from '@/store';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { useAppCommands } from '@/composables/useAppCommands';
-import { useNotification } from '@/composables/useNotification';
+import ContextViewerDialog from '@/components/modals/ContextViewerDialog.vue';
+import { useWorkspace } from '@/composables/useWorkspace';
+import { useGlobalStore } from '@/store';
+import { TranslationStatus } from '@/types';
+import type { ItemFilter, TranslationItem, WorkspaceInfo } from '@/types';
 
 const { t } = useI18n();
-
 const globalStore = useGlobalStore();
-const notification = useNotification(t);
-const appCommands = useAppCommands();
+const ws = useWorkspace();
 
-const inputText = ref('');
-const outputText = ref('');
-const appVersion = ref('');
+// ── Workspace state ───────────────────────────────────────────────────────────
+const workspaceInfo = ref<WorkspaceInfo | null>(null);
+const workspacePath = ref('');
+const enDirPath = ref('');
+const outputDirPath = ref('');
+const yamlPath = ref('');
 
-const handleProcess = async () => {
-  if (!inputText.value) {
-    notification.error(t('main.error.empty_input'));
-    return;
-  }
+// ── Language selection ────────────────────────────────────────────────────────
+/** Human-readable names for known XUI language codes */
+const LANG_NAMES: Record<string, string> = {
+  az: 'Azərbaycanca',
+  da: 'Dansk',
+  de: 'Deutsch',
+  es: 'Español',
+  fr: 'Français',
+  it: 'Italiano',
+  ja: '日本語',
+  ko: '한국어',
+  pl: 'Polski',
+  pt: 'Português',
+  ru: 'Русский',
+  tr: 'Türkçe',
+  zt: '繁體中文'
+};
+const targetLang = ref<string | null>(null);
+const availableLangs = ref<string[]>([]);
 
-  globalStore.setLoading(true);
+/** v-select items: code + display label */
+const langItems = computed(() =>
+  availableLangs.value.map(code => ({
+    value: code,
+    title: LANG_NAMES[code] ? `${LANG_NAMES[code]} (${code})` : code
+  }))
+);
 
+/** Derive parent directory from the en dir path (strips last segment). */
+function xuiParentDir(enDir: string): string {
+  const sep = enDir.includes('/') ? '/' : '\\';
+  return enDir.split(sep).slice(0, -1).join(sep);
+}
+
+async function detectLangs(enDir: string) {
   try {
-    const result = await appCommands.echoMessage(inputText.value);
-    outputText.value = result;
-    notification.success(t('main.message.success'));
-  } catch (error) {
-    notification.error(`${t('main.error.prefix')}: ${error}`);
+    availableLangs.value = await ws.getAvailableLangs(xuiParentDir(enDir));
+  } catch {
+    availableLangs.value = [];
+  }
+}
+
+async function applyLang() {
+  if (!targetLang.value || !enDirPath.value) return;
+  globalStore.setLoading(true);
+  try {
+    const count = await ws.loadLangToWorkspace(enDirPath.value, targetLang.value);
+    workspaceInfo.value = await ws.openWorkspace(workspacePath.value);
+    await loadItems();
+    notify(t('import.langApplied', { count, lang: targetLang.value }));
+  } catch (e) {
+    notify(String(e), 'error');
   } finally {
     globalStore.setLoading(false);
   }
+}
+
+// ── Filter & pagination ───────────────────────────────────────────────────────
+const filterStatus = ref<number | null>(null);
+const filterFile = ref<string | null>(null);
+const searchText = ref('');
+const currentPage = ref(0);
+const perPage = ref(100);
+
+// ── Items ─────────────────────────────────────────────────────────────────────
+const items = ref<TranslationItem[]>([]);
+const totalItems = ref(0);
+
+// ── Editing ───────────────────────────────────────────────────────────────────
+const editingId = ref<number | null>(null);
+const editingTargetText = ref('');
+const editingStatus = ref<number>(TranslationStatus.Unprocessed);
+
+// ── Context viewer ────────────────────────────────────────────────────────────
+const contextDialog = ref(false);
+const contextXml = ref('');
+const contextLine = ref(0);
+
+// ── Snackbar ──────────────────────────────────────────────────────────────────
+const snack = ref(false);
+const snackText = ref('');
+const snackColor = ref('success');
+
+function notify(msg: string, color = 'success') {
+  snackText.value = msg;
+  snackColor.value = color;
+  snack.value = true;
+}
+
+// ── Status helpers ────────────────────────────────────────────────────────────
+const STATUS_OPTIONS = [
+  { value: null, title: t('translation.all') },
+  { value: TranslationStatus.Unprocessed, title: t('translation.unprocessed') },
+  { value: TranslationStatus.Translated, title: t('translation.translated') },
+  { value: TranslationStatus.Skip, title: t('translation.skip') },
+  { value: TranslationStatus.Review, title: t('translation.review') }
+];
+
+const STATUS_COLORS: Record<number, string> = {
+  [TranslationStatus.Unprocessed]: 'grey',
+  [TranslationStatus.Translated]: 'success',
+  [TranslationStatus.Skip]: 'warning',
+  [TranslationStatus.Review]: 'error'
 };
 
-const getVersion = async () => {
+function statusLabel(s: number): string {
+  return STATUS_OPTIONS.find(o => o.value === s)?.title ?? t('translation.unprocessed');
+}
+
+// ── Table headers ─────────────────────────────────────────────────────────────
+const headers = computed(() => [
+  { title: t('translation.file'), key: 'file_path', width: 160, sortable: true },
+  { title: t('translation.element'), key: 'element_name', width: 160, sortable: true },
+  { title: t('translation.enText'), key: 'en_text', sortable: false },
+  { title: t('translation.targetText'), key: 'target_text', sortable: false },
+  { title: t('translation.status'), key: 'status', width: 120, sortable: true },
+  { title: '', key: 'actions', width: 80, sortable: false }
+]);
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+
+/**
+ * "Open en Directory" — the primary entry point.
+ * 1. User picks the XUI en directory (e.g. .../xui/en)
+ * 2. A workspace path is derived automatically (~/Documents/slate/...)
+ * 3. The workspace is opened/created
+ * 4. If the workspace is brand-new (empty), the directory is imported immediately
+ */
+async function openXuiDirectory() {
+  const dir = await ws.pickXuiDirectory();
+  if (!dir) return;
+
+  enDirPath.value = dir;
+  await detectLangs(dir); // detect sibling language dirs
+  globalStore.setLoading(true);
   try {
-    appVersion.value = await appCommands.getAppVersion();
-  } catch (error) {
-    console.error('Failed to get version:', error);
-  }
-};
+    const wsPath = await ws.resolveWorkspacePath(dir);
+    workspacePath.value = wsPath;
+    const info = await ws.openWorkspace(wsPath);
+    workspaceInfo.value = info;
 
-// Get version on mount
-getVersion();
+    if (info.item_count === 0) {
+      // New workspace — auto-import (with selected language if any)
+      const summary = await ws.importDirectory(dir, yamlPath.value || undefined, targetLang.value);
+      // Refresh count
+      workspaceInfo.value = await ws.openWorkspace(wsPath);
+      notify(
+        t('import.done', {
+          files: summary.files_scanned,
+          imported: summary.items_imported,
+          skipped: summary.items_skipped
+        })
+      );
+    } else {
+      notify(t('message.success'));
+    }
+
+    await loadItems();
+  } catch (e) {
+    notify(String(e), 'error');
+  } finally {
+    globalStore.setLoading(false);
+  }
+}
+
+async function closeWorkspace() {
+  await ws.closeWorkspace();
+  workspaceInfo.value = null;
+  items.value = [];
+  enDirPath.value = '';
+  availableLangs.value = [];
+  targetLang.value = null;
+}
+
+/** Re-import from the already-known en directory (for when source files change). */
+async function reimportDirectory() {
+  if (!enDirPath.value) {
+    notify(t('import.noDirSelected'), 'warning');
+    return;
+  }
+  globalStore.setLoading(true);
+  try {
+    const summary = await ws.importDirectory(
+      enDirPath.value,
+      yamlPath.value || undefined,
+      targetLang.value
+    );
+    workspaceInfo.value = await ws.openWorkspace(workspacePath.value);
+    await loadItems();
+    notify(
+      t('import.done', {
+        files: summary.files_scanned,
+        imported: summary.items_imported,
+        skipped: summary.items_skipped
+      })
+    );
+  } catch (e) {
+    notify(String(e), 'error');
+  } finally {
+    globalStore.setLoading(false);
+  }
+}
+
+async function loadItems() {
+  const filter: ItemFilter = {
+    status: filterStatus.value ?? undefined,
+    file_path: filterFile.value ?? undefined,
+    search: searchText.value || undefined,
+    page: currentPage.value,
+    per_page: perPage.value
+  };
+  items.value = await ws.getItems(filter);
+  totalItems.value = workspaceInfo.value?.item_count ?? 0;
+}
+
+function startEdit(item: TranslationItem) {
+  editingId.value = item.id;
+  editingTargetText.value = item.target_text ?? '';
+  editingStatus.value = item.status;
+}
+
+function cancelEdit() {
+  editingId.value = null;
+}
+
+async function saveEdit(item: TranslationItem) {
+  try {
+    await ws.updateItem(item.id, editingTargetText.value, editingStatus.value);
+    item.target_text = editingTargetText.value;
+    item.status = editingStatus.value;
+    editingId.value = null;
+    notify(t('message.saved'));
+  } catch (e) {
+    notify(String(e), 'error');
+  }
+}
+
+async function showContext(item: TranslationItem) {
+  try {
+    const ctx = await ws.getRawXml(item.id);
+    contextXml.value = ctx.xml;
+    contextLine.value = ctx.line_number;
+    contextDialog.value = true;
+  } catch (e) {
+    notify(String(e), 'error');
+  }
+}
+
+async function exportTranslations() {
+  const outDir = await ws.pickDirectory();
+  if (!outDir) return;
+  outputDirPath.value = outDir;
+
+  globalStore.setLoading(true);
+  try {
+    const summary = await ws.exportTranslations(enDirPath.value, outDir);
+    notify(
+      t('export.done', {
+        files: summary.files_written,
+        items: summary.items_exported
+      })
+    );
+  } catch (e) {
+    notify(String(e), 'error');
+  } finally {
+    globalStore.setLoading(false);
+  }
+}
+
+async function applyFilters() {
+  currentPage.value = 0;
+  await loadItems();
+}
+
+async function nextPage() {
+  currentPage.value++;
+  await loadItems();
+}
+
+async function prevPage() {
+  if (currentPage.value > 0) {
+    currentPage.value--;
+    await loadItems();
+  }
+}
 </script>
 
 <template>
-  <v-container fluid>
-    <v-row>
-      <v-col cols="12">
-        <v-card>
-          <v-card-title class="text-h5">
-            <v-icon icon="mdi-application" class="mr-2" />
-            {{ t('main.title') }}
-          </v-card-title>
-
-          <v-card-subtitle v-if="appVersion">
-            {{ t('main.version') }}{{ t('main.separator') }}{{ appVersion }}
-          </v-card-subtitle>
-
-          <v-card-text>
-            <p class="text-body-1 mb-4">
-              {{ t('main.description') }}
-            </p>
-
-            <v-divider class="mb-4" />
-
-            <v-textarea
-              v-model="inputText"
-              :label="t('main.input.label')"
-              :placeholder="t('main.input.placeholder')"
-              rows="4"
-              variant="outlined"
-              class="mb-4"
-            />
-
-            <v-btn color="primary" size="large" prepend-icon="mdi-send" @click="handleProcess">
-              {{ t('main.button.process') }}
+  <v-container fluid class="pa-4">
+    <!-- Toolbar -->
+    <v-row dense class="mb-3" align="center">
+      <v-col cols="auto">
+        <v-tooltip location="bottom">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn
+              v-bind="tooltipProps"
+              prepend-icon="mdi-folder-open"
+              color="primary"
+              variant="tonal"
+              @click="openXuiDirectory"
+            >
+              {{ t('workspace.open') }}
             </v-btn>
+          </template>
+          {{ t('workspace.openHint') }}
+        </v-tooltip>
+      </v-col>
 
-            <v-textarea
-              v-model="outputText"
-              :label="t('main.output.label')"
-              rows="4"
-              variant="outlined"
-              class="mt-4"
-              readonly
+      <v-col v-if="workspaceInfo && enDirPath" cols="auto">
+        <v-tooltip location="bottom" :text="t('import.reimport')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              prepend-icon="mdi-refresh"
+              color="secondary"
+              variant="tonal"
+              @click="reimportDirectory"
+            >
+              {{ t('import.reimport') }}
+            </v-btn>
+          </template>
+        </v-tooltip>
+      </v-col>
+
+      <v-col cols="auto">
+        <v-tooltip location="bottom" :text="t('export.button')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              prepend-icon="mdi-database-export"
+              color="success"
+              variant="tonal"
+              :disabled="!workspaceInfo || !enDirPath"
+              @click="exportTranslations"
+            >
+              {{ t('export.button') }}
+            </v-btn>
+          </template>
+        </v-tooltip>
+      </v-col>
+
+      <v-spacer />
+
+      <!-- Language selector -->
+      <v-col v-if="availableLangs.length > 0" cols="auto" style="min-width: 190px">
+        <v-select
+          v-model="targetLang"
+          :items="langItems"
+          :label="t('import.targetLang')"
+          item-title="title"
+          item-value="value"
+          density="compact"
+          variant="outlined"
+          hide-details
+          clearable
+        />
+      </v-col>
+
+      <v-col v-if="workspaceInfo && targetLang" cols="auto">
+        <v-tooltip location="bottom" :text="t('import.applyLang')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              icon="mdi-translate"
+              color="secondary"
+              variant="tonal"
+              size="small"
+              @click="applyLang"
             />
-          </v-card-text>
-        </v-card>
+          </template>
+        </v-tooltip>
+      </v-col>
+
+      <v-col v-if="workspaceInfo" cols="auto">
+        <v-chip prepend-icon="mdi-database" size="small" color="info" variant="tonal">
+          {{ t('workspace.items', { count: workspaceInfo.item_count }) }}
+        </v-chip>
+      </v-col>
+
+      <v-col v-if="workspaceInfo" cols="auto">
+        <v-tooltip location="bottom" :text="t('workspace.close')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              icon="mdi-close"
+              size="small"
+              variant="text"
+              color="error"
+              @click="closeWorkspace"
+            />
+          </template>
+        </v-tooltip>
       </v-col>
     </v-row>
 
-    <v-row class="mt-4">
-      <v-col cols="12" md="6">
-        <v-card>
-          <v-card-title>
-            <v-icon icon="mdi-information" class="mr-2" />
-            {{ t('main.features.title') }}
-          </v-card-title>
-          <v-card-text>
-            <v-list density="compact">
-              <v-list-item prepend-icon="mdi-vuejs">
-                <v-list-item-title>{{ t('main.features.vue3') }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-language-typescript">
-                <v-list-item-title>{{ t('main.features.typescript') }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-material-design">
-                <v-list-item-title>{{ t('main.features.vuetify') }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-database">
-                <v-list-item-title>{{ t('main.features.pinia') }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-translate">
-                <v-list-item-title>{{ t('main.features.i18n') }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item prepend-icon="mdi-lightning-bolt">
-                <v-list-item-title>{{ t('main.features.vite') }}</v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-card-text>
-        </v-card>
+    <!-- No workspace banner -->
+    <v-alert v-if="!workspaceInfo" type="info" variant="tonal" icon="mdi-information" class="mb-4">
+      {{ t('workspace.openFirst') }}
+    </v-alert>
+
+    <!-- Filters -->
+    <v-row v-if="workspaceInfo" dense class="mb-2" align="center">
+      <v-col cols="12" sm="4">
+        <v-text-field
+          v-model="searchText"
+          :label="t('translation.search')"
+          prepend-inner-icon="mdi-magnify"
+          density="compact"
+          variant="outlined"
+          clearable
+          hide-details
+          @keyup.enter="applyFilters"
+          @click:clear="applyFilters"
+        />
       </v-col>
 
-      <v-col cols="12" md="6">
-        <v-card>
-          <v-card-title>
-            <v-icon icon="mdi-cog" class="mr-2" />
-            {{ t('main.quickstart.title') }}
-          </v-card-title>
-          <v-card-text>
-            <v-list density="compact">
-              <v-list-item>
-                <v-list-item-title class="text-body-2">
-                  {{ t('main.quickstart.step1') }}
-                </v-list-item-title>
-              </v-list-item>
-              <v-list-item>
-                <v-list-item-title class="text-body-2">
-                  {{ t('main.quickstart.step2') }}
-                </v-list-item-title>
-              </v-list-item>
-              <v-list-item>
-                <v-list-item-title class="text-body-2">
-                  {{ t('main.quickstart.step3') }}
-                </v-list-item-title>
-              </v-list-item>
-              <v-list-item>
-                <v-list-item-title class="text-body-2">
-                  {{ t('main.quickstart.step4') }}
-                </v-list-item-title>
-              </v-list-item>
-              <v-list-item>
-                <v-list-item-title class="text-body-2">
-                  {{ t('main.quickstart.step5') }}
-                </v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-card-text>
-        </v-card>
+      <v-col cols="12" sm="3">
+        <v-select
+          v-model="filterStatus"
+          :label="t('translation.filterStatus')"
+          :items="STATUS_OPTIONS"
+          item-title="title"
+          item-value="value"
+          density="compact"
+          variant="outlined"
+          hide-details
+          clearable
+          @update:model-value="applyFilters"
+        />
+      </v-col>
+
+      <v-col cols="auto">
+        <v-tooltip location="bottom" :text="t('button.refresh')">
+          <template #activator="{ props: tp }">
+            <v-btn v-bind="tp" icon="mdi-refresh" variant="text" @click="applyFilters" />
+          </template>
+        </v-tooltip>
       </v-col>
     </v-row>
+
+    <!-- Translation grid -->
+    <v-data-table
+      v-if="workspaceInfo"
+      :headers="headers"
+      :items="items"
+      :items-per-page="-1"
+      density="compact"
+      class="elevation-1"
+      fixed-header
+      height="calc(100vh - 280px)"
+    >
+      <!-- File path: basename only -->
+      <template #[`item.file_path`]="{ item }">
+        <span class="text-caption text-truncate" style="max-width: 150px; display: block">
+          {{ item.file_path.split('/').pop() ?? item.file_path }}
+        </span>
+      </template>
+
+      <!-- en_text -->
+      <template #[`item.en_text`]="{ item }">
+        <span class="text-body-2">{{ item.en_text }}</span>
+      </template>
+
+      <!-- target_text: editable inline -->
+      <template #[`item.target_text`]="{ item }">
+        <template v-if="editingId === item.id">
+          <v-text-field
+            v-model="editingTargetText"
+            density="compact"
+            variant="underlined"
+            hide-details
+            autofocus
+            @keyup.enter="saveEdit(item)"
+            @keyup.esc="cancelEdit"
+          />
+        </template>
+        <template v-else>
+          <span class="text-body-2 cursor-pointer" @dblclick="startEdit(item)">
+            {{ item.target_text || '—' }}
+          </span>
+        </template>
+      </template>
+
+      <!-- Status chip -->
+      <template #[`item.status`]="{ item }">
+        <template v-if="editingId === item.id">
+          <v-select
+            v-model="editingStatus"
+            :items="STATUS_OPTIONS.filter(o => o.value !== null)"
+            item-title="title"
+            item-value="value"
+            density="compact"
+            variant="underlined"
+            hide-details
+            style="min-width: 110px"
+          />
+        </template>
+        <template v-else>
+          <v-chip :color="STATUS_COLORS[item.status] ?? 'grey'" size="x-small" variant="tonal">
+            {{ statusLabel(item.status) }}
+          </v-chip>
+        </template>
+      </template>
+
+      <!-- Actions -->
+      <template #[`item.actions`]="{ item }">
+        <template v-if="editingId === item.id">
+          <v-tooltip location="bottom" :text="t('button.save')">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                icon="mdi-check"
+                size="x-small"
+                color="success"
+                variant="text"
+                @click="saveEdit(item)"
+              />
+            </template>
+          </v-tooltip>
+          <v-tooltip location="bottom" :text="t('button.cancel')">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                icon="mdi-close"
+                size="x-small"
+                color="error"
+                variant="text"
+                @click="cancelEdit"
+              />
+            </template>
+          </v-tooltip>
+        </template>
+        <template v-else>
+          <v-tooltip location="bottom" :text="t('translation.edit')">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                icon="mdi-pencil"
+                size="x-small"
+                variant="text"
+                @click="startEdit(item)"
+              />
+            </template>
+          </v-tooltip>
+          <v-tooltip location="bottom" :text="t('translation.context')">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                icon="mdi-code-braces"
+                size="x-small"
+                variant="text"
+                @click="showContext(item)"
+              />
+            </template>
+          </v-tooltip>
+        </template>
+      </template>
+    </v-data-table>
+
+    <!-- Pagination -->
+    <v-row v-if="workspaceInfo && items.length > 0" class="mt-2" justify="end">
+      <v-col cols="auto" class="d-flex align-center ga-2">
+        <v-tooltip location="bottom" :text="t('translation.prevPage')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              icon="mdi-chevron-left"
+              size="small"
+              :disabled="currentPage === 0"
+              @click="prevPage"
+            />
+          </template>
+        </v-tooltip>
+        <span class="text-body-2">{{ t('translation.page') }} {{ currentPage + 1 }}</span>
+        <v-tooltip location="bottom" :text="t('translation.nextPage')">
+          <template #activator="{ props: tp }">
+            <v-btn
+              v-bind="tp"
+              icon="mdi-chevron-right"
+              size="small"
+              :disabled="items.length < perPage"
+              @click="nextPage"
+            />
+          </template>
+        </v-tooltip>
+      </v-col>
+    </v-row>
+
+    <!-- Context viewer dialog -->
+    <ContextViewerDialog
+      v-model="contextDialog"
+      :xml-content="contextXml"
+      :line-number="contextLine"
+    />
+
+    <!-- Snackbar -->
+    <v-snackbar v-model="snack" :color="snackColor" timeout="3000" location="bottom end">
+      {{ snackText }}
+      <template #actions>
+        <v-btn variant="text" icon="mdi-close" @click="snack = false" />
+      </template>
+    </v-snackbar>
   </v-container>
 </template>
-
-<i18n lang="yaml">
-en:
-  main:
-    title: 'Sample Application'
-    version: 'Version'
-    separator: ': '
-    description: 'This is a template application built with Tauri v2 and Vue 3. Replace this content with your own application logic.'
-    input:
-      label: 'Input Text'
-      placeholder: 'Enter some text to echo...'
-    output:
-      label: 'Output'
-    button:
-      process: 'Process'
-    message:
-      success: 'Processed successfully'
-    error:
-      prefix: 'Error'
-      empty_input: 'Please enter some text'
-    features:
-      title: 'Features'
-      vue3: 'Vue 3 Composition API'
-      typescript: 'TypeScript Support'
-      vuetify: 'Vuetify 3 Material Design'
-      pinia: 'Pinia State Management'
-      i18n: 'Vue I18n Multi-language'
-      vite: 'Vite Fast Build'
-    quickstart:
-      title: 'Quick Start'
-      step1: '1. Customize MainContent.vue'
-      step2: '2. Add Tauri commands in command.rs'
-      step3: '3. Create composables for your logic'
-      step4: '4. Add stores for state management'
-      step5: '5. Update i18n translations'
-
-ja:
-  main:
-    title: 'サンプルアプリケーション'
-    separator: '： '
-    version: 'バージョン'
-    description: 'これはTauri v2とVue 3で構築されたテンプレートアプリケーションです。このコンテンツを独自のアプリケーションロジックに置き換えてください。'
-    input:
-      label: '入力テキスト'
-      placeholder: 'エコーするテキストを入力してください...'
-    output:
-      label: '出力'
-    button:
-      process: '処理'
-    message:
-      success: '正常に処理されました'
-    error:
-      prefix: 'エラー'
-      empty_input: 'テキストを入力してください'
-    features:
-      title: '機能'
-      vue3: 'Vue 3 Composition API'
-      typescript: 'TypeScript サポート'
-      vuetify: 'Vuetify 3 マテリアルデザイン'
-      pinia: 'Pinia 状態管理'
-      i18n: 'Vue I18n 多言語対応'
-      vite: 'Vite 高速ビルド'
-    quickstart:
-      title: 'クイックスタート'
-      step1: '1. MainContent.vue をカスタマイズ'
-      step2: '2. command.rs に Tauri コマンドを追加'
-      step3: '3. ロジック用の composables を作成'
-      step4: '4. 状態管理用の store を追加'
-      step5: '5. i18n 翻訳を更新'
-
-fr:
-  main:
-    title: 'Application Exemple'
-    version: 'Version'
-    separator: ' : '
-    description: "Ceci est une application modèle construite avec Tauri v2 et Vue 3. Remplacez ce contenu par votre propre logique d'application."
-    input:
-      label: "Texte d'entrée"
-      placeholder: 'Entrez du texte à répéter...'
-    output:
-      label: 'Sortie'
-    button:
-      process: 'Traiter'
-    message:
-      success: 'Traité avec succès'
-    error:
-      prefix: 'Erreur'
-      empty_input: 'Veuillez entrer du texte'
-    features:
-      title: 'Fonctionnalités'
-      vue3: 'API de composition Vue 3'
-      typescript: 'Support TypeScript'
-      vuetify: 'Design matériel Vuetify 3'
-      pinia: "Gestion d'état Pinia"
-      i18n: 'Multi-langue Vue I18n'
-      vite: 'Construction rapide Vite'
-    quickstart:
-      title: 'Démarrage rapide'
-      step1: '1. Personnaliser MainContent.vue'
-      step2: '2. Ajouter des commandes Tauri dans command.rs'
-      step3: '3. Créer des composables pour votre logique'
-      step4: "4. Ajouter des stores pour la gestion d'état"
-      step5: '5. Mettre à jour les traductions i18n'
-
-ko:
-  main:
-    title: '샘플 애플리케이션'
-    version: '버전'
-    separator: ': '
-    description: 'Tauri v2와 Vue 3으로 구축된 템플릿 애플리케이션입니다. 이 콘텐츠를 자신의 애플리케이션 로직으로 교체하세요.'
-    input:
-      label: '입력 텍스트'
-      placeholder: '에코할 텍스트를 입력하세요...'
-    output:
-      label: '출력'
-    button:
-      process: '처리'
-    message:
-      success: '성공적으로 처리되었습니다'
-    error:
-      prefix: '오류'
-      empty_input: '텍스트를 입력하세요'
-    features:
-      title: '기능'
-      vue3: 'Vue 3 Composition API'
-      typescript: 'TypeScript 지원'
-      vuetify: 'Vuetify 3 머티리얼 디자인'
-      pinia: 'Pinia 상태 관리'
-      i18n: 'Vue I18n 다국어'
-      vite: 'Vite 빠른 빌드'
-    quickstart:
-      title: '빠른 시작'
-      step1: '1. MainContent.vue 커스터마이징'
-      step2: '2. command.rs에 Tauri 명령 추가'
-      step3: '3. 로직용 composables 생성'
-      step4: '4. 상태 관리용 stores 추가'
-      step5: '5. i18n 번역 업데이트'
-
-zhHans:
-  main:
-    title: '示例应用程序'
-    version: '版本'
-    description: '这是使用 Tauri v2 和 Vue 3 构建的模板应用程序。请将此内容替换为您自己的应用程序逻辑。'
-    separator: '： '
-    input:
-      label: '输入文本'
-      placeholder: '输入要回显的文本...'
-    output:
-      label: '输出'
-    button:
-      process: '处理'
-    message:
-      success: '处理成功'
-    error:
-      prefix: '错误'
-      empty_input: '请输入文本'
-    features:
-      title: '功能'
-      vue3: 'Vue 3 组合式 API'
-      typescript: 'TypeScript 支持'
-      vuetify: 'Vuetify 3 Material Design'
-      pinia: 'Pinia 状态管理'
-      i18n: 'Vue I18n 多语言'
-      vite: 'Vite 快速构建'
-    quickstart:
-      title: '快速开始'
-      step1: '1. 自定义 MainContent.vue'
-      step2: '2. 在 command.rs 中添加 Tauri 命令'
-      step3: '3. 为您的逻辑创建 composables'
-      step4: '4. 添加用于状态管理的 stores'
-      step5: '5. 更新 i18n 翻译'
-
-zhHant:
-  main:
-    title: '範例應用程式'
-    separator: '： '
-    version: '版本'
-    description: '這是使用 Tauri v2 和 Vue 3 構建的模板應用程式。請將此內容替換為您自己的應用程式邏輯。'
-    input:
-      label: '輸入文字'
-      placeholder: '輸入要回顯的文字...'
-    output:
-      label: '輸出'
-    button:
-      process: '處理'
-    message:
-      success: '處理成功'
-    error:
-      prefix: '錯誤'
-      empty_input: '請輸入文字'
-    features:
-      title: '功能'
-      vue3: 'Vue 3 組合式 API'
-      typescript: 'TypeScript 支援'
-      vuetify: 'Vuetify 3 Material Design'
-      pinia: 'Pinia 狀態管理'
-      i18n: 'Vue I18n 多語言'
-      vite: 'Vite 快速構建'
-    quickstart:
-      title: '快速開始'
-      step1: '1. 自訂 MainContent.vue'
-      step2: '2. 在 command.rs 中新增 Tauri 命令'
-      step3: '3. 為您的邏輯建立 composables'
-      step4: '4. 新增用於狀態管理的 stores'
-      step5: '5. 更新 i18n 翻譯'
-</i18n>
-
-<style scoped>
-code {
-  background-color: rgba(0, 0, 0, 0.05);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: 'Courier New', monospace;
-}
-</style>

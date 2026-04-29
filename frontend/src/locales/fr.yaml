@@ -38,6 +38,7 @@ button:
   save: Enregistrer
   close: Fermer
   apply: Appliquer
+  refresh: Actualiser
 
 label:
   input: Entrée
@@ -50,3 +51,76 @@ theme:
   light: Clair
   dark: Sombre
   auto: Auto
+
+workspace:
+  title: Espace de travail
+  open: Ouvrir le répertoire en
+  close: Fermer l'espace de travail
+  noWorkspace: Aucun espace de travail ouvert
+  openFirst: Veuillez d'abord ouvrir un espace de travail.
+  openHint: 'En général : [racine source viewer]/indra/newview/skins/default/xui/en'
+  path: Fichier workspace (.slate)
+  items: '{count} éléments'
+
+import:
+  title: Importer
+  button: Importer le répertoire en
+  reimport: Réimporter
+  dir: Répertoire en
+  noDirSelected: Aucun répertoire source sélectionné
+  yaml: Dictionnaire YAML (optionnel)
+  running: Importation en cours...
+  done: 'Import terminé : {files} fichiers, {imported} importés, {skipped} ignorés'
+  targetLang: Langue cible
+  applyLang: Appliquer la langue
+  langApplied: '{count} éléments remplis depuis les traductions {lang}'
+  langNotFound: 'Répertoire de langue « {lang} » introuvable'
+
+export:
+  title: Exporter
+  button: Exporter les traductions
+  outputDir: Répertoire de sortie
+  running: Exportation en cours...
+  done: 'Export terminé : {files} fichiers, {items} éléments'
+
+translation:
+  title: Grille de traduction
+  file: Fichier
+  element: Élément
+  enText: Anglais
+  targetText: Traduction
+  status: Statut
+  xpath: XPath
+  context: Voir le contexte
+  save: Enregistrer
+  search: Rechercher...
+  filterStatus: Filtrer par statut
+  filterFile: Filtrer par fichier
+  all: Tous
+  unprocessed: Non traité
+  translated: Traduit
+  skip: Ignorer
+  review: À vérifier
+  page: Page
+  perPage: Par page
+  total: '{total} éléments'
+  edit: Modifier
+  prevPage: Page précédente
+  nextPage: Page suivante
+
+context:
+  title: Contexte XML
+  line: 'Ligne {line}'
+  close: Fermer
+
+yaml:
+  title: Dictionnaire YAML
+  load: Charger le dictionnaire
+  save: Enregistrer le dictionnaire
+  path: Fichier dictionnaire (.yaml)
+  global: Remplacements globaux
+  fileExceptions: Exceptions par fichier
+  addReplacement: Ajouter un remplacement
+  addException: Ajouter une exception
+  source: Source
+  target: Cible
