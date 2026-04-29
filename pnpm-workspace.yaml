@@ -1,0 +1,11 @@
+packages:
+  - frontend
+  - docs
+
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - better-sqlite3
+  - core-js
+  - esbuild
+  - unrs-resolver
+  - vue-demi

@@ -1,0 +1,54 @@
+{
+  "name": "tauri-vuetify-starter",
+  "description": "A modern desktop application template built with Tauri v2 and Vue 3",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "author": {
+    "name": "Logue",
+    "email": "logue@hotmail.co.jp",
+    "url": "https://logue.dev/"
+  },
+  "homepage": "https://github.com/logue/tauri-vuetify-starter",
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:logue/tauri-vuetify-starter.git"
+  },
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=10"
+  },
+  "workspaces": [
+    "frontend",
+    "docs"
+  ],
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm --filter frontend dev",
+    "dev:tauri": "pnpm --filter frontend dev:tauri",
+    "dev:docs": "pnpm --filter docs dev",
+    "clean": "pnpm --recursive exec rimraf node_modules/.vite",
+    "build": "pnpm --filter frontend build",
+    "build:docs": "pnpm --filter docs build",
+    "build:analyze": "pnpm --filter frontend build:analyze",
+    "build:clean": "pnpm --recursive exec rimraf dist",
+    "build:tauri": "pnpm --filter frontend build:tauri",
+    "package:chocolatey": "pwsh ./scripts/build-chocolatey.ps1",
+    "package:homebrew": "bash ./scripts/build-homebrew.sh",
+    "generate": "pnpm --filter docs generate",
+    "deploy": "pnpm --filter docs deploy",
+    "lint": "pnpm --filter frontend lint && pnpm --filter docs lint",
+    "preview": "pnpm --filter frontend preview",
+    "preview:docs": "pnpm --filter docs preview",
+    "type-check": "pnpm --recursive exec vue-tsc --build --force",
+    "tauri": "pnpm --filter frontend tauri",
+    "prepare": "husky",
+    "postinstall": "pnpm --filter docs nuxt:prepare"
+  },
+  "resolutions": {
+    "js-yaml": ">=4.1.1",
+    "vite": ">=8.0.10",
+    "unhead": ">=3.0.4",
+    "postcss": ">=8.5.12"
+  }
+}
