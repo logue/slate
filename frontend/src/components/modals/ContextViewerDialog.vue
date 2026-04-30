@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import Codemirror from 'vue-codemirror6';
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+
 import { xml } from '@codemirror/lang-xml';
 import { EditorView } from 'codemirror';
-import { computed, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
+import Codemirror from 'vue-codemirror6';
 
 const { t } = useI18n();
 
