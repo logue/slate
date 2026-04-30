@@ -238,7 +238,9 @@ export default defineConfigWithVueTs(
       ],
       'vuejs-accessibility/no-autofocus': 'warn', // autofocus breaks screen readers and keyboard navigation
       'vuejs-accessibility/anchor-has-content': 'error', // <a> elements must have content
-      '@intlify/vue-i18n/no-missing-keys': 'off' // Disable to allow component i18n blocks alongside locale files
+      '@intlify/vue-i18n/no-missing-keys': 'off', // Disable to allow component i18n blocks alongside locale files
+      // Allow single punctuation/symbol characters that do not need translation (@, #, —, /)
+      '@intlify/vue-i18n/no-raw-text': ['warn', { ignoreText: ['@', '#', '—', '/'] }]
     }
   },
 

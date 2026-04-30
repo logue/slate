@@ -1,6 +1,14 @@
 // TranslationStatus is both a value (const) and a type — export as value only
 export { TranslationStatus } from './TranslationStatus';
 
+/** Summary of a single file in the workspace */
+export interface FileListItem {
+  file_path: string;
+  total: number;
+  translated: number;
+  unprocessed: number;
+}
+
 /** A single translatable item from the SQLite DB */
 export interface TranslationItem {
   id: number;

@@ -12,8 +12,8 @@ use crate::xml_parser;
 use crate::yaml_dict;
 use slate_lib::db;
 use slate_lib::types::{
-    ExportSummary, ImportSummary, ItemFilter, RawXmlContext, TranslationItem, WorkspaceInfo,
-    YamlDict,
+    ExportSummary, FileListItem, ImportSummary, ItemFilter, RawXmlContext, TranslationItem,
+    WorkspaceInfo, YamlDict,
 };
 
 // ─── Workspace ───────────────────────────────────────────────────────────────
@@ -134,6 +134,16 @@ pub async fn import_directory(
 }
 
 // ─── Query / Edit ────────────────────────────────────────────────────────────
+
+/// Return a per-file summary (total / translated / unprocessed counts).
+#[tauri::command]
+pub async fn get_file_list(
+    state: tauri::State<'_, DbState>,
+    app: AppHandle,
+) -> Result<Vec<FileListItem>, String> {
+    send_log_with_handle(&app, LogLevel::Debug, "get_file_list");
+    db::get_file_list(&state).map_err(|e| e.to_string())
+}
 
 /// Retrieve items matching the given filter.
 #[tauri::command]
@@ -324,6 +334,34 @@ pub async fn resolve_workspace_path(xui_dir: String, app: AppHandle) -> Result<S
 
     let workspace_path = doc_dir.join("slate").join(format!("{name}.slate"));
     Ok(workspace_path.to_string_lossy().to_string())
+}
+
+/// Resolve the XUI `en` directory from a viewer project root.
+///
+/// Tries the standard path `<root>/indra/newview/skins/default/xui/en`.
+/// Returns an error if the directory does not exist so the frontend can show
+/// a meaningful message instead of silently proceeding.
+#[tauri::command]
+pub async fn resolve_xui_en_dir(project_root: String, app: AppHandle) -> Result<String, String> {
+    send_log_with_handle(
+        &app,
+        LogLevel::Info,
+        &format!("resolve_xui_en_dir: {project_root}"),
+    );
+
+    let en_dir = Path::new(&project_root)
+        .join("indra")
+        .join("newview")
+        .join("skins")
+        .join("default")
+        .join("xui")
+        .join("en");
+
+    if en_dir.is_dir() {
+        Ok(en_dir.to_string_lossy().to_string())
+    } else {
+        Err(format!("XUI en directory not found: {}", en_dir.display()))
+    }
 }
 
 /// Return the language subdirectories available under the XUI parent directory.

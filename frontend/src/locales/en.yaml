@@ -2,6 +2,12 @@ app:
   title: 'SLate — XUI Localization Workbench'
   description: 'SecondLife viewer XUI translation tool'
 
+sidebar:
+  openSource: Open source XML (en)
+  openSourceShort: en XML
+  openTarget: 'Open {lang} XML'
+  openTargetShort: '{lang} XML'
+
 menu:
   file: File
   open: Open
@@ -54,11 +60,12 @@ theme:
 
 workspace:
   title: Workspace
-  open: Open en Directory
+  open: Open Project Root
   close: Close Workspace
   noWorkspace: No workspace open
   openFirst: Please open a workspace first.
-  openHint: 'Typically: [viewer source root]/indra/newview/skins/default/xui/en'
+  openHint: 'Select the viewer source root (e.g. firestorm-src/). The XUI en directory (indra/newview/skins/default/xui/en) will be resolved automatically.'
+  xuiNotFound: 'XUI en directory not found. Make sure you selected the correct project root.'
   path: Workspace file (.slate)
   items: '{count} items'
 
@@ -97,6 +104,8 @@ translation:
   filterStatus: Filter by status
   filterFile: Filter by file
   all: All
+  allFiles: All Files
+  files: Files
   unprocessed: Unprocessed
   translated: Translated
   skip: Skip
@@ -105,6 +114,7 @@ translation:
   perPage: Per page
   total: '{total} items'
   edit: Edit
+  dblclickToEdit: Double-click to edit
   prevPage: Previous page
   nextPage: Next page
 

@@ -244,6 +244,37 @@ pub fn get_export_items(state: &DbState) -> Result<Vec<TranslationItem>, AppErro
     Ok(items)
 }
 
+/// Return a per-file summary (total / translated / unprocessed counts).
+pub fn get_file_list(state: &DbState) -> Result<Vec<crate::types::FileListItem>, AppError> {
+    let guard = state.0.lock().unwrap();
+    let conn = guard.as_ref().ok_or(AppError::NoWorkspace)?;
+
+    let mut stmt = conn.prepare(
+        "SELECT file_path,
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS translated,
+                SUM(CASE WHEN status = 0 THEN 1 ELSE 0 END) AS unprocessed
+         FROM items
+         GROUP BY file_path
+         ORDER BY file_path",
+    )?;
+
+    let rows = stmt.query_map([], |row| {
+        Ok(crate::types::FileListItem {
+            file_path: row.get(0)?,
+            total: row.get(1)?,
+            translated: row.get(2)?,
+            unprocessed: row.get(3)?,
+        })
+    })?;
+
+    let mut files = Vec::new();
+    for row in rows {
+        files.push(row?);
+    }
+    Ok(files)
+}
+
 /// Count total items in the workspace.
 pub fn count_items(state: &DbState) -> Result<i64, AppError> {
     let guard = state.0.lock().unwrap();

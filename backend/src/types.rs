@@ -93,6 +93,15 @@ pub struct YamlDict {
     pub file_exceptions: HashMap<String, FileException>,
 }
 
+/// Summary of a single file in the workspace, returned by `get_file_list`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileListItem {
+    pub file_path: String,
+    pub total: i64,
+    pub translated: i64,
+    pub unprocessed: i64,
+}
+
 /// Per-file exception settings in the YAML dictionary.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct FileException {

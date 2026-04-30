@@ -3,6 +3,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 
 import type {
   ExportSummary,
+  FileListItem,
   ImportSummary,
   ItemFilter,
   RawXmlContext,
@@ -90,6 +91,16 @@ export function useWorkspace() {
     return invoke<number>('load_lang_to_workspace', { enDir, targetLang });
   }
 
+  /** Return a per-file summary (total / translated / unprocessed counts). */
+  async function getFileList(): Promise<FileListItem[]> {
+    return invoke<FileListItem[]>('get_file_list');
+  }
+
+  /** Resolve the XUI en directory from a viewer project root. */
+  async function resolveXuiEnDir(projectRoot: string): Promise<string> {
+    return invoke<string>('resolve_xui_en_dir', { projectRoot });
+  }
+
   // ── Dialog helpers (Tauri plugin-dialog) ──────────────────────────────────
 
   /** Open a folder picker to select the XUI en directory. */
@@ -120,6 +131,8 @@ export function useWorkspace() {
     getItems,
     updateItem,
     getRawXml,
+    getFileList,
+    resolveXuiEnDir,
     exportTranslations,
     loadYamlDict,
     saveYamlDict,

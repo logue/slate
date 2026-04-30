@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { useGlobalStore } from '@/store';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { openPath } from '@tauri-apps/plugin-opener';
+
+import type { FileListItem, ItemFilter, TranslationItem, WorkspaceInfo } from '@/types';
+
 import ContextViewerDialog from '@/components/modals/ContextViewerDialog.vue';
 import { useWorkspace } from '@/composables/useWorkspace';
-import { useGlobalStore } from '@/store';
 import { TranslationStatus } from '@/types';
-import type { ItemFilter, TranslationItem, WorkspaceInfo } from '@/types';
 
 const { t } = useI18n();
 const globalStore = useGlobalStore();
@@ -67,12 +70,71 @@ async function applyLang() {
   try {
     const count = await ws.loadLangToWorkspace(enDirPath.value, targetLang.value);
     workspaceInfo.value = await ws.openWorkspace(workspacePath.value);
+    await loadFileList();
     await loadItems();
     notify(t('import.langApplied', { count, lang: targetLang.value }));
   } catch (e) {
     notify(String(e), 'error');
   } finally {
     globalStore.setLoading(false);
+  }
+}
+
+// ── File list (sidebar) ───────────────────────────────────────────────────────
+const fileList = ref<FileListItem[]>([]);
+const selectedFile = ref<string | null>(null);
+
+async function loadFileList() {
+  try {
+    fileList.value = await ws.getFileList();
+  } catch {
+    fileList.value = [];
+  }
+}
+
+function selectFile(filePath: string | null) {
+  selectedFile.value = filePath;
+  filterFile.value = filePath;
+  currentPage.value = 0;
+  loadItems();
+}
+
+function fileBasename(path: string): string {
+  return path.split('/').pop() ?? path;
+}
+
+function fileProgressColor(f: FileListItem): string {
+  if (f.translated >= f.total && f.total > 0) return 'success';
+  if (f.translated > 0) return 'warning';
+  return 'grey';
+}
+
+/**
+ * Build the absolute path to a file in a XUI language directory.
+ * `enDirPath` is e.g. `.../xui/en`, `relPath` is e.g. `floater_about.xml`.
+ */
+function buildXuiFilePath(langDir: string, relPath: string): string {
+  const sep = langDir.includes('/') ? '/' : '\\';
+  return langDir + sep + relPath;
+}
+
+async function openSourceFile(relPath: string) {
+  if (!enDirPath.value) return;
+  try {
+    await openPath(buildXuiFilePath(enDirPath.value, relPath));
+  } catch (e) {
+    notify(String(e), 'error');
+  }
+}
+
+async function openTargetFile(relPath: string) {
+  if (!enDirPath.value || !targetLang.value) return;
+  const sep = enDirPath.value.includes('/') ? '/' : '\\';
+  const langDir = xuiParentDir(enDirPath.value) + sep + targetLang.value;
+  try {
+    await openPath(buildXuiFilePath(langDir, relPath));
+  } catch (e) {
+    notify(String(e), 'error');
   }
 }
 
@@ -128,33 +190,54 @@ function statusLabel(s: number): string {
   return STATUS_OPTIONS.find(o => o.value === s)?.title ?? t('translation.unprocessed');
 }
 
+// ── Element name colorizer ──────────────────────────────────────────────────────
+type ParsedElement = { tag: string; sep: '@' | '#' | null; attr: string };
+
+function parseElementName(name: string): ParsedElement {
+  const atIdx = name.indexOf('@');
+  const hashIdx = name.indexOf('#');
+  if (atIdx !== -1) return { tag: name.slice(0, atIdx), sep: '@', attr: name.slice(atIdx + 1) };
+  if (hashIdx !== -1)
+    return { tag: name.slice(0, hashIdx), sep: '#', attr: name.slice(hashIdx + 1) };
+  return { tag: name, sep: null, attr: '' };
+}
+
 // ── Table headers ─────────────────────────────────────────────────────────────
-const headers = computed(() => [
-  { title: t('translation.file'), key: 'file_path', width: 160, sortable: true },
-  { title: t('translation.element'), key: 'element_name', width: 160, sortable: true },
-  { title: t('translation.enText'), key: 'en_text', sortable: false },
-  { title: t('translation.targetText'), key: 'target_text', sortable: false },
-  { title: t('translation.status'), key: 'status', width: 120, sortable: true },
-  { title: '', key: 'actions', width: 80, sortable: false }
-]);
+const headers = computed(() => {
+  const base = [
+    { title: t('translation.element'), key: 'element_name', width: 180, sortable: true },
+    { title: t('translation.enText'), key: 'en_text', sortable: false },
+    { title: t('translation.targetText'), key: 'target_text', sortable: false },
+    { title: t('translation.status'), key: 'status', width: 120, sortable: true },
+    { title: '', key: 'actions', width: 80, sortable: false }
+  ];
+  // ファイルが未選択（全件表示）の場合のみ file_path 列を先頭に追加
+  if (!selectedFile.value) {
+    base.unshift({ title: t('translation.file'), key: 'file_path', width: 160, sortable: true });
+  }
+  return base;
+});
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
 /**
  * "Open en Directory" — the primary entry point.
- * 1. User picks the XUI en directory (e.g. .../xui/en)
- * 2. A workspace path is derived automatically (~/Documents/slate/...)
- * 3. The workspace is opened/created
- * 4. If the workspace is brand-new (empty), the directory is imported immediately
+ * 1. User picks the viewer project root (e.g. .../firestorm-src)
+ * 2. The en directory is resolved automatically (indra/newview/skins/default/xui/en)
+ * 3. A workspace path is derived automatically (~/Documents/slate/...)
+ * 4. The workspace is opened/created
+ * 5. If the workspace is brand-new (empty), the directory is imported immediately
  */
 async function openXuiDirectory() {
-  const dir = await ws.pickXuiDirectory();
-  if (!dir) return;
+  const projectRoot = await ws.pickDirectory();
+  if (!projectRoot) return;
 
-  enDirPath.value = dir;
-  await detectLangs(dir); // detect sibling language dirs
   globalStore.setLoading(true);
   try {
+    const dir = await ws.resolveXuiEnDir(projectRoot);
+    enDirPath.value = dir;
+    await detectLangs(dir); // detect sibling language dirs
+
     const wsPath = await ws.resolveWorkspacePath(dir);
     workspacePath.value = wsPath;
     const info = await ws.openWorkspace(wsPath);
@@ -176,6 +259,7 @@ async function openXuiDirectory() {
       notify(t('message.success'));
     }
 
+    await loadFileList();
     await loadItems();
   } catch (e) {
     notify(String(e), 'error');
@@ -188,6 +272,9 @@ async function closeWorkspace() {
   await ws.closeWorkspace();
   workspaceInfo.value = null;
   items.value = [];
+  fileList.value = [];
+  selectedFile.value = null;
+  filterFile.value = null;
   enDirPath.value = '';
   availableLangs.value = [];
   targetLang.value = null;
@@ -207,6 +294,7 @@ async function reimportDirectory() {
       targetLang.value
     );
     workspaceInfo.value = await ws.openWorkspace(workspacePath.value);
+    await loadFileList();
     await loadItems();
     notify(
       t('import.done', {
@@ -250,6 +338,7 @@ async function saveEdit(item: TranslationItem) {
     item.target_text = editingTargetText.value;
     item.status = editingStatus.value;
     editingId.value = null;
+    await loadFileList();
     notify(t('message.saved'));
   } catch (e) {
     notify(String(e), 'error');
@@ -307,9 +396,13 @@ async function prevPage() {
 </script>
 
 <template>
-  <v-container fluid class="pa-4">
+  <v-container
+    class="pa-4 d-flex flex-column"
+    fluid
+    style="height: calc(100vh - var(--v-layout-top))"
+  >
     <!-- Toolbar -->
-    <v-row dense class="mb-3" align="center">
+    <v-row class="mb-3" align="center" dense>
       <v-col cols="auto">
         <v-tooltip location="bottom">
           <template #activator="{ props: tooltipProps }">
@@ -328,7 +421,7 @@ async function prevPage() {
       </v-col>
 
       <v-col v-if="workspaceInfo && enDirPath" cols="auto">
-        <v-tooltip location="bottom" :text="t('import.reimport')">
+        <v-tooltip :text="t('import.reimport')" location="bottom">
           <template #activator="{ props: tp }">
             <v-btn
               v-bind="tp"
@@ -344,14 +437,14 @@ async function prevPage() {
       </v-col>
 
       <v-col cols="auto">
-        <v-tooltip location="bottom" :text="t('export.button')">
+        <v-tooltip :text="t('export.button')" location="bottom">
           <template #activator="{ props: tp }">
             <v-btn
               v-bind="tp"
+              :disabled="!workspaceInfo || !enDirPath"
               prepend-icon="mdi-database-export"
               color="success"
               variant="tonal"
-              :disabled="!workspaceInfo || !enDirPath"
               @click="exportTranslations"
             >
               {{ t('export.button') }}
@@ -378,7 +471,7 @@ async function prevPage() {
       </v-col>
 
       <v-col v-if="workspaceInfo && targetLang" cols="auto">
-        <v-tooltip location="bottom" :text="t('import.applyLang')">
+        <v-tooltip :text="t('import.applyLang')" location="bottom">
           <template #activator="{ props: tp }">
             <v-btn
               v-bind="tp"
@@ -392,6 +485,41 @@ async function prevPage() {
         </v-tooltip>
       </v-col>
 
+      <!-- Open source / target XML buttons (visible when a file is selected) -->
+      <template v-if="workspaceInfo && selectedFile">
+        <v-col cols="auto">
+          <v-tooltip :text="t('sidebar.openSource')" location="bottom">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                prepend-icon="mdi-file-code"
+                size="small"
+                variant="tonal"
+                @click="openSourceFile(selectedFile)"
+              >
+                {{ t('sidebar.openSourceShort') }}
+              </v-btn>
+            </template>
+          </v-tooltip>
+        </v-col>
+        <v-col v-if="targetLang" cols="auto">
+          <v-tooltip :text="t('sidebar.openTarget', { lang: targetLang })" location="bottom">
+            <template #activator="{ props: tp }">
+              <v-btn
+                v-bind="tp"
+                prepend-icon="mdi-file-code-outline"
+                size="small"
+                color="secondary"
+                variant="tonal"
+                @click="openTargetFile(selectedFile)"
+              >
+                {{ t('sidebar.openTargetShort', { lang: targetLang }) }}
+              </v-btn>
+            </template>
+          </v-tooltip>
+        </v-col>
+      </template>
+
       <v-col v-if="workspaceInfo" cols="auto">
         <v-chip prepend-icon="mdi-database" size="small" color="info" variant="tonal">
           {{ t('workspace.items', { count: workspaceInfo.item_count }) }}
@@ -399,7 +527,7 @@ async function prevPage() {
       </v-col>
 
       <v-col v-if="workspaceInfo" cols="auto">
-        <v-tooltip location="bottom" :text="t('workspace.close')">
+        <v-tooltip :text="t('workspace.close')" location="bottom">
           <template #activator="{ props: tp }">
             <v-btn
               v-bind="tp"
@@ -419,191 +547,270 @@ async function prevPage() {
       {{ t('workspace.openFirst') }}
     </v-alert>
 
-    <!-- Filters -->
-    <v-row v-if="workspaceInfo" dense class="mb-2" align="center">
-      <v-col cols="12" sm="4">
-        <v-text-field
-          v-model="searchText"
-          :label="t('translation.search')"
-          prepend-inner-icon="mdi-magnify"
-          density="compact"
-          variant="outlined"
-          clearable
-          hide-details
-          @keyup.enter="applyFilters"
-          @click:clear="applyFilters"
-        />
+    <!-- Main area: file sidebar + translation grid -->
+    <v-row v-if="workspaceInfo" class="flex-grow-1" style="min-height: 0" no-gutters>
+      <!-- ─── File list sidebar ─────────────────────────────────────────── -->
+      <v-col cols="auto" style="width: 220px; min-width: 220px; overflow: hidden">
+        <v-card variant="outlined" height="100%" class="d-flex flex-column">
+          <v-card-subtitle class="py-2 px-3 text-caption font-weight-bold">
+            {{ t('translation.files') }}
+          </v-card-subtitle>
+          <v-divider />
+          <v-list density="compact" class="overflow-y-auto flex-grow-1 py-1" nav>
+            <!-- All files -->
+            <v-list-item
+              :active="selectedFile === null"
+              :title="t('translation.allFiles')"
+              active-color="primary"
+              prepend-icon="mdi-file-multiple-outline"
+              rounded="lg"
+              @click="selectFile(null)"
+            >
+              <template #append>
+                <v-chip size="x-small" color="info" variant="tonal">
+                  {{ workspaceInfo.item_count }}
+                </v-chip>
+              </template>
+            </v-list-item>
+
+            <v-divider class="my-1" />
+
+            <!-- Individual files -->
+            <v-list-item
+              v-for="f in fileList"
+              :key="f.file_path"
+              :active="selectedFile === f.file_path"
+              :title="fileBasename(f.file_path)"
+              active-color="primary"
+              rounded="lg"
+              @click="selectFile(f.file_path)"
+            >
+              <template #append>
+                <v-chip :color="fileProgressColor(f)" size="x-small" variant="tonal">
+                  {{ `${f.translated}/${f.total}` }}
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-card>
       </v-col>
 
-      <v-col cols="12" sm="3">
-        <v-select
-          v-model="filterStatus"
-          :label="t('translation.filterStatus')"
-          :items="STATUS_OPTIONS"
-          item-title="title"
-          item-value="value"
-          density="compact"
-          variant="outlined"
-          hide-details
-          clearable
-          @update:model-value="applyFilters"
-        />
-      </v-col>
-
-      <v-col cols="auto">
-        <v-tooltip location="bottom" :text="t('button.refresh')">
-          <template #activator="{ props: tp }">
-            <v-btn v-bind="tp" icon="mdi-refresh" variant="text" @click="applyFilters" />
-          </template>
-        </v-tooltip>
-      </v-col>
-    </v-row>
-
-    <!-- Translation grid -->
-    <v-data-table
-      v-if="workspaceInfo"
-      :headers="headers"
-      :items="items"
-      :items-per-page="-1"
-      density="compact"
-      class="elevation-1"
-      fixed-header
-      height="calc(100vh - 280px)"
-    >
-      <!-- File path: basename only -->
-      <template #[`item.file_path`]="{ item }">
-        <span class="text-caption text-truncate" style="max-width: 150px; display: block">
-          {{ item.file_path.split('/').pop() ?? item.file_path }}
-        </span>
-      </template>
-
-      <!-- en_text -->
-      <template #[`item.en_text`]="{ item }">
-        <span class="text-body-2">{{ item.en_text }}</span>
-      </template>
-
-      <!-- target_text: editable inline -->
-      <template #[`item.target_text`]="{ item }">
-        <template v-if="editingId === item.id">
-          <v-text-field
-            v-model="editingTargetText"
-            density="compact"
-            variant="underlined"
-            hide-details
-            autofocus
-            @keyup.enter="saveEdit(item)"
-            @keyup.esc="cancelEdit"
-          />
-        </template>
-        <template v-else>
-          <span class="text-body-2 cursor-pointer" @dblclick="startEdit(item)">
-            {{ item.target_text || '—' }}
-          </span>
-        </template>
-      </template>
-
-      <!-- Status chip -->
-      <template #[`item.status`]="{ item }">
-        <template v-if="editingId === item.id">
-          <v-select
-            v-model="editingStatus"
-            :items="STATUS_OPTIONS.filter(o => o.value !== null)"
-            item-title="title"
-            item-value="value"
-            density="compact"
-            variant="underlined"
-            hide-details
-            style="min-width: 110px"
-          />
-        </template>
-        <template v-else>
-          <v-chip :color="STATUS_COLORS[item.status] ?? 'grey'" size="x-small" variant="tonal">
-            {{ statusLabel(item.status) }}
-          </v-chip>
-        </template>
-      </template>
-
-      <!-- Actions -->
-      <template #[`item.actions`]="{ item }">
-        <template v-if="editingId === item.id">
-          <v-tooltip location="bottom" :text="t('button.save')">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                icon="mdi-check"
-                size="x-small"
-                color="success"
-                variant="text"
-                @click="saveEdit(item)"
-              />
-            </template>
-          </v-tooltip>
-          <v-tooltip location="bottom" :text="t('button.cancel')">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                icon="mdi-close"
-                size="x-small"
-                color="error"
-                variant="text"
-                @click="cancelEdit"
-              />
-            </template>
-          </v-tooltip>
-        </template>
-        <template v-else>
-          <v-tooltip location="bottom" :text="t('translation.edit')">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                icon="mdi-pencil"
-                size="x-small"
-                variant="text"
-                @click="startEdit(item)"
-              />
-            </template>
-          </v-tooltip>
-          <v-tooltip location="bottom" :text="t('translation.context')">
-            <template #activator="{ props: tp }">
-              <v-btn
-                v-bind="tp"
-                icon="mdi-code-braces"
-                size="x-small"
-                variant="text"
-                @click="showContext(item)"
-              />
-            </template>
-          </v-tooltip>
-        </template>
-      </template>
-    </v-data-table>
-
-    <!-- Pagination -->
-    <v-row v-if="workspaceInfo && items.length > 0" class="mt-2" justify="end">
-      <v-col cols="auto" class="d-flex align-center ga-2">
-        <v-tooltip location="bottom" :text="t('translation.prevPage')">
-          <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              icon="mdi-chevron-left"
-              size="small"
-              :disabled="currentPage === 0"
-              @click="prevPage"
+      <!-- ─── Filters + grid + pagination ─────────────────────────────── -->
+      <v-col class="pl-3 d-flex flex-column" style="min-width: 0">
+        <!-- Filters -->
+        <v-row class="mb-2 flex-grow-0" align="center" dense>
+          <v-col cols="12" sm="5">
+            <v-text-field
+              v-model="searchText"
+              :label="t('translation.search')"
+              prepend-inner-icon="mdi-magnify"
+              density="compact"
+              variant="outlined"
+              clearable
+              hide-details
+              @keyup.enter="applyFilters"
+              @click:clear="applyFilters"
             />
-          </template>
-        </v-tooltip>
-        <span class="text-body-2">{{ t('translation.page') }} {{ currentPage + 1 }}</span>
-        <v-tooltip location="bottom" :text="t('translation.nextPage')">
-          <template #activator="{ props: tp }">
-            <v-btn
-              v-bind="tp"
-              icon="mdi-chevron-right"
-              size="small"
-              :disabled="items.length < perPage"
-              @click="nextPage"
+          </v-col>
+
+          <v-col cols="12" sm="4">
+            <v-select
+              v-model="filterStatus"
+              :label="t('translation.filterStatus')"
+              :items="STATUS_OPTIONS"
+              item-title="title"
+              item-value="value"
+              density="compact"
+              variant="outlined"
+              hide-details
+              clearable
+              @update:model-value="applyFilters"
             />
+          </v-col>
+
+          <v-col cols="auto">
+            <v-tooltip :text="t('button.refresh')" location="bottom">
+              <template #activator="{ props: tp }">
+                <v-btn v-bind="tp" icon="mdi-refresh" variant="text" @click="applyFilters" />
+              </template>
+            </v-tooltip>
+          </v-col>
+        </v-row>
+
+        <!-- Translation grid -->
+        <v-data-table
+          :headers="headers"
+          :items="items"
+          :items-per-page="-1"
+          density="compact"
+          class="elevation-1 flex-grow-1"
+          height="100%"
+          fixed-header
+        >
+          <!-- element_name: colorized (tag / @attr / #text) -->
+          <template #[`item.element_name`]="{ item }">
+            <span class="text-body-2 text-no-wrap">
+              <span>{{ parseElementName(item.element_name).tag }}</span>
+              <template v-if="parseElementName(item.element_name).sep === '@'">
+                <span class="text-deep-orange-darken-1 font-weight-bold">@</span>
+                <span class="text-indigo-darken-1">
+                  {{ parseElementName(item.element_name).attr }}
+                </span>
+              </template>
+              <template v-else-if="parseElementName(item.element_name).sep === '#'">
+                <span class="text-green-darken-2 font-weight-bold">#</span>
+                <span class="text-teal-darken-1">
+                  {{ parseElementName(item.element_name).attr }}
+                </span>
+              </template>
+            </span>
           </template>
-        </v-tooltip>
+
+          <!-- File path: basename only (shown only in "All" mode) -->
+          <template #[`item.file_path`]="{ item }">
+            <span class="text-caption text-truncate" style="max-width: 150px; display: block">
+              {{ item.file_path.split('/').pop() ?? item.file_path }}
+            </span>
+          </template>
+
+          <!-- en_text -->
+          <template #[`item.en_text`]="{ item }">
+            <span class="text-body-2">{{ item.en_text }}</span>
+          </template>
+
+          <!-- target_text: editable inline -->
+          <template #[`item.target_text`]="{ item }">
+            <template v-if="editingId === item.id">
+              <v-text-field
+                v-model="editingTargetText"
+                density="compact"
+                variant="underlined"
+                hide-details
+                autofocus
+                @keyup.enter="saveEdit(item)"
+                @keyup.esc="cancelEdit"
+              />
+            </template>
+            <template v-else>
+              <v-tooltip location="bottom" :text="t('translation.dblclickToEdit')">
+                <template #activator="{ props: tp }">
+                  <v-btn
+                    v-bind="tp"
+                    :text="item.target_text || '—'"
+                    variant="text"
+                    class="text-body-2 text-left"
+                    style="padding: 0; width: 100%"
+                    @dblclick="startEdit(item)"
+                  />
+                </template>
+              </v-tooltip>
+            </template>
+          </template>
+
+          <!-- Status chip -->
+          <template #[`item.status`]="{ item }">
+            <template v-if="editingId === item.id">
+              <v-select
+                v-model="editingStatus"
+                :items="STATUS_OPTIONS.filter(o => o.value !== null)"
+                item-title="title"
+                item-value="value"
+                density="compact"
+                variant="underlined"
+                style="min-width: 110px"
+                hide-details
+              />
+            </template>
+            <template v-else>
+              <v-chip :color="STATUS_COLORS[item.status] ?? 'grey'" size="x-small" variant="tonal">
+                {{ statusLabel(item.status) }}
+              </v-chip>
+            </template>
+          </template>
+
+          <!-- Actions -->
+          <template #[`item.actions`]="{ item }">
+            <template v-if="editingId === item.id">
+              <v-tooltip :text="t('button.save')" location="bottom">
+                <template #activator="{ props: tp }">
+                  <v-btn
+                    v-bind="tp"
+                    icon="mdi-check"
+                    size="x-small"
+                    color="success"
+                    variant="text"
+                    @click="saveEdit(item)"
+                  />
+                </template>
+              </v-tooltip>
+              <v-tooltip :text="t('button.cancel')" location="bottom">
+                <template #activator="{ props: tp }">
+                  <v-btn
+                    v-bind="tp"
+                    icon="mdi-close"
+                    size="x-small"
+                    color="error"
+                    variant="text"
+                    @click="cancelEdit"
+                  />
+                </template>
+              </v-tooltip>
+            </template>
+            <template v-else>
+              <v-tooltip :text="t('translation.edit')" location="bottom">
+                <template #activator="{ props: tp }">
+                  <v-btn
+                    v-bind="tp"
+                    icon="mdi-pencil"
+                    size="x-small"
+                    variant="text"
+                    @click="startEdit(item)"
+                  />
+                </template>
+              </v-tooltip>
+              <v-tooltip :text="t('translation.context')" location="bottom">
+                <template #activator="{ props: tp }">
+                  <v-btn
+                    v-bind="tp"
+                    icon="mdi-code-braces"
+                    size="x-small"
+                    variant="text"
+                    @click="showContext(item)"
+                  />
+                </template>
+              </v-tooltip>
+            </template>
+          </template>
+        </v-data-table>
+
+        <!-- Pagination -->
+        <v-row v-if="items.length > 0" class="mt-2 flex-grow-0" justify="end">
+          <v-col cols="auto" class="d-flex align-center ga-2">
+            <v-tooltip :text="t('translation.prevPage')" location="bottom">
+              <template #activator="{ props: tp }">
+                <v-btn
+                  v-bind="tp"
+                  :disabled="currentPage === 0"
+                  icon="mdi-chevron-left"
+                  size="small"
+                  @click="prevPage"
+                />
+              </template>
+            </v-tooltip>
+            <span class="text-body-2">{{ t('translation.page') }} {{ currentPage + 1 }}</span>
+            <v-tooltip :text="t('translation.nextPage')" location="bottom">
+              <template #activator="{ props: tp }">
+                <v-btn
+                  v-bind="tp"
+                  :disabled="items.length < perPage"
+                  icon="mdi-chevron-right"
+                  size="small"
+                  @click="nextPage"
+                />
+              </template>
+            </v-tooltip>
+          </v-col>
+        </v-row>
       </v-col>
     </v-row>
 

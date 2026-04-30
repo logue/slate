@@ -2,6 +2,12 @@ app:
   title: 'SLate — XUI ローカライゼーションワークベンチ'
   description: 'SecondLife ビューアー XUI 翻訳ツール'
 
+sidebar:
+  openSource: ソース XML を開く（en）
+  openSourceShort: en XML
+  openTarget: '{lang} XML を開く'
+  openTargetShort: '{lang} XML'
+
 menu:
   file: ファイル
   open: 開く
@@ -54,11 +60,12 @@ theme:
 
 workspace:
   title: ワークスペース
-  open: en ディレクトリを開く
+  open: プロジェクトルートを開く
   close: ワークスペースを閉じる
   noWorkspace: ワークスペースが開かれていません
   openFirst: まずワークスペースを開いてください。
-  openHint: '通常は [Viewerソースのルート]/indra/newview/skins/default/xui/en です。'
+  openHint: 'ビューアーのソースルート（例： firestorm-src/）を選んでください。XUI en ディレクトリ（indra/newview/skins/default/xui/en）は自動解決されます。'
+  xuiNotFound: '指定したフォルダに XUI en ディレクトリが見つかりません。プロジェクトルートが正しいか確認してください。'
   path: ワークスペースファイル (.slate)
   items: '{count} 件'
 
@@ -97,6 +104,8 @@ translation:
   filterStatus: ステータスで絞り込み
   filterFile: ファイルで絞り込み
   all: すべて
+  allFiles: すべてのファイル
+  files: ファイル一覧
   unprocessed: 未処理
   translated: 翻訳済
   skip: スキップ
@@ -105,6 +114,7 @@ translation:
   perPage: 表示件数
   total: '{total} 件'
   edit: 編集
+  dblclickToEdit: ダブルクリックで編集
   prevPage: 前のページ
   nextPage: 次のページ
 

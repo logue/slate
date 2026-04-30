@@ -35,6 +35,8 @@ fn main() {
             command::resolve_workspace_path,
             command::get_available_langs,
             command::load_lang_to_workspace,
+            command::get_file_list,
+            command::resolve_xui_en_dir,
         ])
         .setup(|app| {
             slate_lib::init_logging(app.handle().clone());
