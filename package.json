@@ -22,7 +22,7 @@
     "frontend",
     "docs"
   ],
-  "packageManager": "pnpm@10.33.2",
+  "packageManager": "pnpm@11.7.0",
   "scripts": {
     "dev": "pnpm --filter frontend dev",
     "dev:tauri": "pnpm --filter frontend dev:tauri",
@@ -50,5 +50,8 @@
     "vite": ">=8.0.10",
     "unhead": ">=3.0.4",
     "postcss": ">=8.5.12"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
   }
 }

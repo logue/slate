@@ -1,5 +1,6 @@
 //! XUI XML parser — extracts translatable items from SecondLife viewer XML files.
 
+use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use std::collections::HashMap;
@@ -73,10 +74,10 @@ pub fn parse_xui_file(
                 let mut attrs: HashMap<String, String> = HashMap::new();
                 for attr in e.attributes().flatten() {
                     let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
-                    let val = attr
-                        .unescape_value()
+                    let raw_val = String::from_utf8_lossy(attr.value.as_ref());
+                    let val = unescape(&raw_val)
                         .map(|v| v.to_string())
-                        .unwrap_or_default();
+                        .unwrap_or_else(|_| raw_val.to_string());
                     attrs.insert(key, val);
                 }
 
@@ -150,8 +151,10 @@ pub fn parse_xui_file(
 
             Ok(Event::Text(ref e)) => {
                 if let Some(ref mut t) = current_text {
-                    let text = e.unescape().unwrap_or_default();
-                    t.push_str(&text);
+                    let bytes_str = std::str::from_utf8(e.as_ref()).unwrap_or("");
+                    if let Ok(text) = unescape(bytes_str) {
+                        t.push_str(&text);
+                    }
                 }
             }
 
@@ -274,10 +277,10 @@ fn extract_xpath_texts(source: &[u8]) -> Result<HashMap<String, String>, AppErro
                 let mut attrs: HashMap<String, String> = HashMap::new();
                 for attr in e.attributes().flatten() {
                     let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
-                    let val = attr
-                        .unescape_value()
+                    let raw_val = String::from_utf8_lossy(attr.value.as_ref());
+                    let val = unescape(&raw_val)
                         .map(|v| v.to_string())
-                        .unwrap_or_default();
+                        .unwrap_or_else(|_| raw_val.to_string());
                     attrs.insert(key, val);
                 }
 
@@ -304,8 +307,10 @@ fn extract_xpath_texts(source: &[u8]) -> Result<HashMap<String, String>, AppErro
 
             Ok(Event::Text(ref e)) => {
                 if let Some(ref mut t) = current_text {
-                    let text = e.unescape().unwrap_or_default();
-                    t.push_str(&text);
+                    let bytes_str = std::str::from_utf8(e.as_ref()).unwrap_or("");
+                    if let Ok(text) = unescape(bytes_str) {
+                        t.push_str(&text);
+                    }
                 }
             }
 

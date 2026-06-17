@@ -3,7 +3,7 @@ name = "slate"
 version = "0.0.0"
 authors = ["Logue <logue@hotmail.co.jp>"]
 edition = "2024"
-rust-version = "1.95.0"
+rust-version = "1.96.0"
 description = "An editing tool for XUI files used to translate the Second Life viewer."
 readme = "../ReadMe.md"
 repository = "https://github.com/logue/slate"
@@ -24,9 +24,9 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 thiserror = "2.0.18"
 jiff = { version = "0.2.24", features = ["serde"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
-serde_yml = "0.0.12"
-quick-xml = { version = "0.37", features = ["serialize"] }
+rusqlite = { version = "0.40.1", features = ["bundled"] }
+serde_yml = "0.0.13"
+quick-xml = { version = "0.40.1", features = ["serialize"] }
 base64 = "0.22"
 walkdir = "2"
 

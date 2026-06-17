@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
@@ -99,7 +100,10 @@ fn build_tree(
                 let mut name_attr = String::new();
                 for a in e.attributes().flatten() {
                     let key = String::from_utf8_lossy(a.key.as_ref()).to_string();
-                    let val = a.unescape_value().unwrap_or_default().to_string();
+                    let raw_val = String::from_utf8_lossy(a.value.as_ref());
+                    let val = unescape(&raw_val)
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|_| raw_val.to_string());
                     if key == "name" {
                         name_attr = val.clone();
                     }
@@ -169,7 +173,10 @@ fn build_tree(
                 let mut name_attr = String::new();
                 for a in e.attributes().flatten() {
                     let key = String::from_utf8_lossy(a.key.as_ref()).to_string();
-                    let val = a.unescape_value().unwrap_or_default().to_string();
+                    let raw_val = String::from_utf8_lossy(a.value.as_ref());
+                    let val = unescape(&raw_val)
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|_| raw_val.to_string());
                     if key == "name" {
                         name_attr = val.clone();
                     }
@@ -229,7 +236,9 @@ fn build_tree(
             }
 
             Ok(Event::Text(ref e)) => {
-                let text = e.unescape().unwrap_or_default().to_string();
+                let text = unescape(std::str::from_utf8(e.as_ref()).unwrap_or(""))
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
                 if !text.trim().is_empty() {
                     if let Some(parent) = stack.last_mut() {
                         // Check if this text content has a translation
